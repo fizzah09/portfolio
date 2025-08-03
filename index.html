@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Black Terminal Interface</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <!-- Left Panel - ID Card -->
+        <div class="left-panel">
+            <div class="bg-animation" id="matrixBg"></div>
+            <div class="id-card">
+                <!-- <div class="profile-img">👤</div> -->
+                 <img src="ChatGPT Image Jul 24, 2025, 06_12_18 PM.png" alt="Profile Image" class="profile-img">
+                <div class="user-info">
+                    <div class="user-name">Fizzah Abdullah </div>
+                    <div class="user-role">Data Scientist</div>
+                    <div><span class="status-indicator"></span>ONLINE</div>
+                </div>
+                <div class="system-info">
+                    <div>ID: #SYS001</div>
+                    <div>Level: ROOT</div>
+                    <div>Access: GRANTED</div>
+                    <div>Session: ACTIVE</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Panel - Terminal -->
+        <div class="right-panel">
+            <div class="terminal-header">
+                
+                <div class="terminal-title">My Portfolio Website</div>
+                <div></div>
+            </div>
+            <div class="terminal-body" id="terminal">
+                <div class="terminal-line">
+                    <span class="prompt">user@fizzahabdullah(●'◡'●):~$</span> <span class="command">ls -la</span>
+                </div>
+                <div class="terminal-line output">
+                    total 42
+                </div>
+                <div class="terminal-line output">
+                    drwxr-xr-x 5 user user 4096 Aug  3 2025 .
+                </div>
+                <div class="terminal-line output">
+                    drwxr-xr-x 3 root root 4096 Aug  3 2025 ..
+                </div>
+                <div class="terminal-line output">
+                    -rw-r--r-- 1 user user  220 Aug  3 2025 .bash_logout
+                </div>
+                <div class="terminal-line output">
+                    -rw-r--r-- 1 user user 3771 Aug  3 2025 .bashrc
+                </div>
+                <div class="terminal-line">
+                    <span class="prompt">user@blackterm:~$</span> <span class="command">whoami</span>
+                </div>
+                <div class="terminal-line output">admin</div>
+                <div class="terminal-line">
+                    <span class="prompt">user@blackterm:~$</span> <span class="command">systemctl status</span>
+                </div>
+                <div class="terminal-line output">● System is running</div>
+                <div class="terminal-line output">  State: active</div>
+                <div class="terminal-line output">  Jobs: 0 queued</div>
+                <div class="terminal-line">
+                    <span class="prompt">user@blackterm:~$</span> <span class="command">cat /etc/motd</span>
+                </div>
+                <div class="terminal-line output">HELLO WORLD!</div>
+                <div class="terminal-line output">================================</div>
+                <div class="terminal-line output">System Status: OPERATIONAL</div>
+                <div class="terminal-line output">Security Level: MAXIMUM</div>
+                <div class="terminal-line">
+                    <span class="prompt">user@blackterm:~$</span> <span class="cursor">█</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
