@@ -1,83 +1,942 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Black Terminal Interface</title>
-    <link rel="stylesheet" href="style.css">
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Fizzah Abdullah — AI Engineer</title>
+<style>
+  :root {
+    --bg-deep: #14102b;
+    --bg-deep2: #1a1640;
+    --coral: #ff6b6b;
+    --gold: #ffd93d;
+    --teal: #4ecdc4;
+    --violet: #a78bfa;
+    --ink: #f7f6ff;
+    --ink-dim: #b8b3d9;
+    --font-display: 'Space Grotesk', sans-serif;
+    --font-body: 'Inter', sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  @font-face {
+    font-family: 'Space Grotesk';
+    src: local('Space Grotesk');
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg-deep);
+    font-family: var(--font-body);
+    color: var(--ink);
+  }
+
+  #scene-canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 1;
+    cursor: grab;
+    touch-action: none;
+  }
+  #scene-canvas:active { cursor: grabbing; }
+
+  /* ---------- Loading ---------- */
+  #loader {
+    position: fixed; inset: 0; z-index: 100;
+    background: var(--bg-deep);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 18px;
+    transition: opacity 0.8s ease;
+  }
+  #loader.hidden { opacity: 0; pointer-events: none; }
+  .loader-orb {
+    width: 64px; height: 64px; border-radius: 50%;
+    background: conic-gradient(from 0deg, var(--coral), var(--gold), var(--teal), var(--violet), var(--coral));
+    animation: spin 1.4s linear infinite;
+    filter: blur(0.3px);
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loader-text {
+    font-family: var(--font-display);
+    font-size: 14px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--ink-dim);
+  }
+
+  /* ---------- Top nav ---------- */
+  #nav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 50;
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 22px 32px;
+    pointer-events: none;
+  }
+  #nav .logo {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 18px;
+    letter-spacing: 0.02em;
+    pointer-events: auto;
+  }
+  #nav .logo span { color: var(--gold); }
+  #stop-dots {
+    display: flex; gap: 10px;
+    pointer-events: auto;
+  }
+  .stop-dot {
+    width: 9px; height: 9px; border-radius: 50%;
+    background: rgba(247,246,255,0.25);
+    border: none; cursor: pointer;
+    transition: all 0.3s ease;
+    padding: 0;
+  }
+  .stop-dot.active {
+    background: var(--dot-color, var(--gold));
+    box-shadow: 0 0 12px var(--dot-color, var(--gold));
+    transform: scale(1.3);
+  }
+
+  /* ---------- Hint ---------- */
+  #drag-hint {
+    position: fixed; bottom: 26px; left: 50%; transform: translateX(-50%);
+    z-index: 50;
+    font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--ink-dim);
+    display: flex; align-items: center; gap: 10px;
+    pointer-events: none;
+    transition: opacity 0.6s ease;
+    text-align: center;
+  }
+  #drag-hint.fade { opacity: 0; }
+
+  /* ---------- Side rail nav (station labels) ---------- */
+  #rail {
+    position: fixed; right: 28px; top: 50%; transform: translateY(-50%);
+    z-index: 50;
+    display: flex; flex-direction: column; gap: 22px;
+    align-items: flex-end;
+  }
+  .rail-item {
+    display: flex; align-items: center; gap: 10px;
+    cursor: pointer;
+    background: none; border: none; padding: 0;
+    font-family: var(--font-display);
+    font-size: 12px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-dim);
+    transition: color 0.3s ease;
+  }
+  .rail-item:hover, .rail-item.active { color: var(--ink); }
+  .rail-item .rail-line {
+    width: 22px; height: 1px; background: rgba(247,246,255,0.3);
+    transition: all 0.3s ease;
+  }
+  .rail-item.active .rail-line {
+    width: 34px; background: var(--rail-color, var(--gold));
+    box-shadow: 0 0 8px var(--rail-color, var(--gold));
+  }
+
+  @media (max-width: 820px) {
+    #rail { display: none; }
+  }
+
+  /* ---------- Content panels ---------- */
+  #panel-layer {
+    position: fixed; inset: 0; z-index: 20;
+    pointer-events: none;
+  }
+  .panel {
+    position: absolute;
+    max-width: 440px;
+    padding: 36px 38px;
+    border-radius: 22px;
+    background: rgba(20, 16, 43, 0.62);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid rgba(247,246,255,0.09);
+    box-shadow: 0 30px 80px -20px rgba(0,0,0,0.55);
+    opacity: 0;
+    transform: translateY(24px);
+    transition: opacity 0.7s cubic-bezier(.2,.8,.2,1), transform 0.7s cubic-bezier(.2,.8,.2,1);
+    pointer-events: none;
+    max-height: 78vh;
+    overflow-y: auto;
+  }
+  .panel.visible {
+    opacity: 1;
+    transform: translateY(0);
+    pointer-events: auto;
+  }
+
+  .panel .eyebrow {
+    font-family: var(--font-display);
+    font-size: 12px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--panel-accent, var(--gold));
+    margin-bottom: 14px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .panel .eyebrow::before {
+    content: '';
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--panel-accent, var(--gold));
+    box-shadow: 0 0 10px var(--panel-accent, var(--gold));
+  }
+  .panel h1, .panel h2 {
+    font-family: var(--font-display);
+    font-weight: 600;
+    line-height: 1.08;
+    margin-bottom: 12px;
+  }
+  .panel h1 { font-size: 44px; }
+  .panel h2 { font-size: 28px; }
+  .panel p.lede {
+    font-size: 15.5px;
+    line-height: 1.6;
+    color: var(--ink-dim);
+    margin-bottom: 18px;
+  }
+  .panel .contact-row {
+    display: flex; flex-wrap: wrap; gap: 14px;
+    font-size: 13px;
+    color: var(--ink-dim);
+    margin-top: 18px;
+  }
+  .panel .contact-row a { color: var(--ink); text-decoration: none; border-bottom: 1px solid rgba(247,246,255,0.25); }
+  .panel .contact-row a:hover { border-color: var(--gold); }
+
+  .tag-grid {
+    display: flex; flex-wrap: wrap; gap: 8px;
+    margin-top: 6px;
+  }
+  .tag {
+    font-size: 12.5px;
+    padding: 6px 13px;
+    border-radius: 100px;
+    background: rgba(247,246,255,0.06);
+    border: 1px solid rgba(247,246,255,0.12);
+    color: var(--ink-dim);
+  }
+  .skill-block { margin-bottom: 16px; }
+  .skill-block .skill-label {
+    font-family: var(--font-display);
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--panel-accent, var(--gold));
+    margin-bottom: 8px;
+  }
+
+  .exp-item { margin-bottom: 22px; }
+  .exp-item:last-child { margin-bottom: 0; }
+  .exp-item .exp-role {
+    font-family: var(--font-display);
+    font-size: 16px;
+    font-weight: 600;
+    margin-bottom: 2px;
+  }
+  .exp-item .exp-meta {
+    font-size: 12.5px;
+    color: var(--panel-accent, var(--gold));
+    margin-bottom: 8px;
+    display: flex; justify-content: space-between;
+    letter-spacing: 0.02em;
+  }
+  .exp-item ul {
+    list-style: none;
+    font-size: 13.5px;
+    line-height: 1.55;
+    color: var(--ink-dim);
+  }
+  .exp-item ul li {
+    position: relative;
+    padding-left: 16px;
+    margin-bottom: 5px;
+  }
+  .exp-item ul li::before {
+    content: ''; position: absolute; left: 0; top: 7px;
+    width: 5px; height: 5px; border-radius: 50%;
+    background: var(--panel-accent, var(--gold));
+    opacity: 0.7;
+  }
+
+  .proj-item { margin-bottom: 24px; }
+  .proj-item:last-child { margin-bottom: 0; }
+  .proj-item h3 {
+    font-family: var(--font-display);
+    font-size: 17px;
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+  .proj-item .proj-stack {
+    font-size: 12px;
+    color: var(--panel-accent, var(--gold));
+    margin-bottom: 8px;
+    letter-spacing: 0.03em;
+  }
+  .proj-item ul {
+    list-style: none;
+    font-size: 13.5px;
+    line-height: 1.55;
+    color: var(--ink-dim);
+  }
+  .proj-item ul li { position: relative; padding-left: 16px; margin-bottom: 5px; }
+  .proj-item ul li::before {
+    content: ''; position: absolute; left: 0; top: 7px;
+    width: 5px; height: 5px; border-radius: 50%;
+    background: var(--panel-accent, var(--gold));
+    opacity: 0.7;
+  }
+
+  .edu-row {
+    display: flex; justify-content: space-between; align-items: baseline;
+    margin-bottom: 4px;
+  }
+  .cgpa-badge {
+    display: inline-flex; align-items: baseline; gap: 6px;
+    margin-top: 14px;
+    padding: 10px 16px;
+    border-radius: 14px;
+    background: rgba(247,246,255,0.06);
+    border: 1px solid rgba(247,246,255,0.12);
+  }
+  .cgpa-badge .num {
+    font-family: var(--font-display);
+    font-size: 22px; font-weight: 600;
+    color: var(--panel-accent, var(--gold));
+  }
+  .cgpa-badge .label { font-size: 11.5px; color: var(--ink-dim); }
+
+  .cert-list { list-style: none; margin-top: 8px; }
+  .cert-list li {
+    font-size: 13.5px;
+    padding: 9px 0;
+    border-bottom: 1px solid rgba(247,246,255,0.08);
+    color: var(--ink-dim);
+    display: flex; align-items: center; gap: 10px;
+  }
+  .cert-list li:last-child { border-bottom: none; }
+  .cert-list li::before {
+    content: '✓';
+    color: var(--panel-accent, var(--gold));
+    font-size: 11px;
+  }
+
+  .cta-btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    margin-top: 22px;
+    padding: 13px 24px;
+    border-radius: 100px;
+    background: var(--panel-accent, var(--gold));
+    color: #1a1430;
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 13.5px;
+    letter-spacing: 0.02em;
+    text-decoration: none;
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
+  }
+  .cta-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 28px -8px var(--panel-accent, var(--gold));
+  }
+
+  /* panel positions per breakpoint set via JS class on body */
+  .panel[data-stop="hero"]    { left: 8%; top: 50%; transform: translateY(calc(-50% + 24px)); }
+  .panel[data-stop="hero"].visible { transform: translateY(-50%); }
+  .panel[data-stop="about"]   { left: 8%;  top: 18%; }
+  .panel[data-stop="experience"] { right: 13%; top: 10%; }
+  .panel[data-stop="projects"] { left: 8%; top: 12%; }
+  .panel[data-stop="skills"]  { right: 13%; top: 12%; }
+  .panel[data-stop="education"] { left: 8%; top: 14%; }
+  .panel[data-stop="contact"] { right: 13%; top: 24%; }
+
+  @media (max-width: 900px) {
+    .panel {
+      max-width: 88vw;
+      padding: 26px 24px;
+      left: 6% !important;
+      right: 6% !important;
+      top: 14% !important;
+      transform: translateY(16px) !important;
+      max-height: 72vh;
+      overflow-y: auto;
+    }
+    .panel.visible { transform: translateY(0) !important; }
+    .panel h1 { font-size: 32px; }
+    .panel h2 { font-size: 22px; }
+    #drag-hint { font-size: 10.5px; bottom: 18px; padding: 0 20px; }
+  }
+
+  /* scrollbar styling inside panels */
+  .panel::-webkit-scrollbar { width: 5px; }
+  .panel::-webkit-scrollbar-thumb { background: rgba(247,246,255,0.2); border-radius: 10px; }
+
+  #progress-track {
+    position: fixed; bottom: 0; left: 0; right: 0; height: 3px; z-index: 60;
+    background: rgba(247,246,255,0.06);
+  }
+  #progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--coral), var(--gold), var(--teal), var(--violet));
+    width: 16.6%;
+    transition: width 0.5s cubic-bezier(.2,.8,.2,1);
+  }
+</style>
 </head>
 <body>
-    <div class="container">
-        <!-- Left Panel - ID Card -->
-        <div class="left-panel">
-            <div class="bg-animation" id="matrixBg"></div>
-            <div class="id-card">
-                <!-- <div class="profile-img">👤</div> -->
-                 <img src="ChatGPT Image Jul 24, 2025, 06_12_18 PM.png" alt="Profile Image" class="profile-img">
-                <div class="user-info">
-                    <div class="user-name">Fizzah Abdullah </div>
-                    <div class="user-role">Data Scientist</div>
-                    <div><span class="status-indicator"></span>ONLINE</div>
-                </div>
-                <div class="system-info">
-                    <div>ID: #SYS001</div>
-                    <div>Level: ROOT</div>
-                    <div>Access: GRANTED</div>
-                    <div>Session: ACTIVE</div>
-                </div>
-            </div>
-        </div>
 
-        <!-- Right Panel - Terminal -->
-        <div class="right-panel">
-            <div class="terminal-header">
-                
-                <div class="terminal-title">My Portfolio Website</div>
-                <div></div>
-            </div>
-            <div class="terminal-body" id="terminal">
-                <div class="terminal-line">
-                    <span class="prompt">user@fizzahabdullah(●'◡'●):~$</span> <span class="command">ls -la</span>
-                </div>
-                <div class="terminal-line output">
-                    total 42
-                </div>
-                <div class="terminal-line output">
-                    drwxr-xr-x 5 user user 4096 Aug  3 2025 .
-                </div>
-                <div class="terminal-line output">
-                    drwxr-xr-x 3 root root 4096 Aug  3 2025 ..
-                </div>
-                <div class="terminal-line output">
-                    -rw-r--r-- 1 user user  220 Aug  3 2025 .bash_logout
-                </div>
-                <div class="terminal-line output">
-                    -rw-r--r-- 1 user user 3771 Aug  3 2025 .bashrc
-                </div>
-                <div class="terminal-line">
-                    <span class="prompt">user@blackterm:~$</span> <span class="command">whoami</span>
-                </div>
-                <div class="terminal-line output">admin</div>
-                <div class="terminal-line">
-                    <span class="prompt">user@blackterm:~$</span> <span class="command">systemctl status</span>
-                </div>
-                <div class="terminal-line output">● System is running</div>
-                <div class="terminal-line output">  State: active</div>
-                <div class="terminal-line output">  Jobs: 0 queued</div>
-                <div class="terminal-line">
-                    <span class="prompt">user@blackterm:~$</span> <span class="command">cat /etc/motd</span>
-                </div>
-                <div class="terminal-line output">HELLO WORLD!</div>
-                <div class="terminal-line output">================================</div>
-                <div class="terminal-line output">System Status: OPERATIONAL</div>
-                <div class="terminal-line output">Security Level: MAXIMUM</div>
-                <div class="terminal-line">
-                    <span class="prompt">user@blackterm:~$</span> <span class="cursor">█</span>
-                </div>
-            </div>
-        </div>
-    </div>
+<div id="loader">
+  <div class="loader-orb"></div>
+  <div class="loader-text">Booting agents…</div>
+</div>
 
-    <script src="script.js"></script>
+<canvas id="scene-canvas"></canvas>
+
+<nav id="nav">
+  <div class="logo">FIZZAH<span>.</span>DEV</div>
+  <div id="stop-dots"></div>
+</nav>
+
+<div id="rail"></div>
+
+<div id="panel-layer"></div>
+
+<div id="drag-hint">Drag to orbit • Scroll to fly between islands • Tap a dot to jump</div>
+
+<div id="progress-track"><div id="progress-fill"></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* ======================================================
+   FIZZAH ABDULLAH — 3D PORTFOLIO
+   "Agent Archipelago": floating islands connected by
+   glowing pipeline conduits, each island = a resume section.
+   ====================================================== */
+
+const STOPS = [
+  { key: 'hero',       label: 'Intro',      color: 0xffd93d, hex: '#ffd93d' },
+  { key: 'about',      label: 'About',      color: 0xff6b6b, hex: '#ff6b6b' },
+  { key: 'experience', label: 'Experience', color: 0x4ecdc4, hex: '#4ecdc4' },
+  { key: 'projects',   label: 'Projects',   color: 0xa78bfa, hex: '#a78bfa' },
+  { key: 'skills',     label: 'Skills',     color: 0xff6b6b, hex: '#ff6b6b' },
+  { key: 'education',  label: 'Education',  color: 0xffd93d, hex: '#ffd93d' },
+  { key: 'contact',    label: 'Contact',    color: 0x4ecdc4, hex: '#4ecdc4' },
+];
+
+// island positions along a gentle path through 3D space
+const ISLAND_POS = [
+  new THREE.Vector3(0, 0, 0),
+  new THREE.Vector3(34, -3, -55),
+  new THREE.Vector3(-30, 5, -115),
+  new THREE.Vector3(32, -6, -180),
+  new THREE.Vector3(-34, 4, -240),
+  new THREE.Vector3(28, -2, -300),
+  new THREE.Vector3(0, 6, -360),
+];
+
+let currentStop = 0;
+let scrollProgress = 0; // 0..STOPS.length-1 (float, drives camera position along path)
+let targetProgress = 0;
+
+// ---------- Renderer / Scene / Camera ----------
+const canvas = document.getElementById('scene-canvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x14102b, 0.0085);
+
+const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 1000);
+camera.position.set(0, 4, 14);
+
+// orbit offsets controlled by drag (added on top of path-following look)
+let orbitYaw = 0;
+let orbitPitch = 0;
+let targetYaw = 0;
+let targetPitch = 0;
+
+// ---------- Lights ----------
+scene.add(new THREE.AmbientLight(0x6a5acd, 0.55));
+const sun = new THREE.DirectionalLight(0xfff2c0, 1.1);
+sun.position.set(20, 40, 10);
+scene.add(sun);
+const rim = new THREE.PointLight(0xff6b6b, 1.4, 200);
+rim.position.set(-20, 10, -20);
+scene.add(rim);
+const rim2 = new THREE.PointLight(0x4ecdc4, 1.2, 220);
+rim2.position.set(20, -10, -200);
+scene.add(rim2);
+
+// ---------- Circular sprite texture (so points render as soft dots, not squares) ----------
+function makeDotTexture() {
+  const cv = document.createElement('canvas');
+  cv.width = 64; cv.height = 64;
+  const ctx = cv.getContext('2d');
+  const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grad.addColorStop(0, 'rgba(255,255,255,1)');
+  grad.addColorStop(0.4, 'rgba(255,255,255,0.7)');
+  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(cv);
+  return tex;
+}
+const dotTexture = makeDotTexture();
+
+// ---------- Starfield ----------
+function makeStars(count, spread, size, color) {
+  const geo = new THREE.BufferGeometry();
+  const pos = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    pos[i*3+0] = (Math.random() - 0.5) * spread;
+    pos[i*3+1] = (Math.random() - 0.5) * spread * 0.6;
+    pos[i*3+2] = (Math.random() - 0.5) * spread - 150;
+  }
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const mat = new THREE.PointsMaterial({
+    color, size, map: dotTexture, transparent: true, opacity: 0.9,
+    sizeAttenuation: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  });
+  return new THREE.Points(geo, mat);
+}
+scene.add(makeStars(900, 700, 1.6, 0xffffff));
+scene.add(makeStars(250, 500, 3.2, 0xffd93d));
+scene.add(makeStars(180, 500, 3.0, 0x4ecdc4));
+
+// floating ambient dust particles (playful confetti-like bits)
+const dustGeo = new THREE.BufferGeometry();
+const DUST_N = 260;
+const dustPos = new Float32Array(DUST_N * 3);
+const dustSeed = [];
+for (let i = 0; i < DUST_N; i++) {
+  dustPos[i*3+0] = (Math.random() - 0.5) * 90;
+  dustPos[i*3+1] = (Math.random() - 0.5) * 40;
+  dustPos[i*3+2] = -Math.random() * 380 + 10;
+  dustSeed.push(Math.random() * Math.PI * 2);
+}
+dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+const dustMat = new THREE.PointsMaterial({
+  color: 0xffffff, size: 2.4, map: dotTexture, transparent: true, opacity: 0.6,
+  depthWrite: false, blending: THREE.AdditiveBlending,
+});
+const dust = new THREE.Points(dustGeo, dustMat);
+scene.add(dust);
+
+// ---------- Helper: rounded-look low-poly island ----------
+function makeIsland(colorHex, radius) {
+  const group = new THREE.Group();
+
+  // base rock (icosahedron, flattened) - toy-like faceted look
+  const baseGeo = new THREE.IcosahedronGeometry(radius, 1);
+  baseGeo.scale(1, 0.45, 1);
+  const baseMat = new THREE.MeshStandardMaterial({
+    color: 0x2a2356, flatShading: true, roughness: 0.7, metalness: 0.1,
+  });
+  const base = new THREE.Mesh(baseGeo, baseMat);
+  base.position.y = -radius * 0.25;
+  group.add(base);
+
+  // glowing cap / crystal on top - color coded per section
+  const capGeo = new THREE.IcosahedronGeometry(radius * 0.55, 0);
+  const capMat = new THREE.MeshStandardMaterial({
+    color: colorHex, emissive: colorHex, emissiveIntensity: 0.55,
+    flatShading: true, roughness: 0.3, metalness: 0.2,
+  });
+  const cap = new THREE.Mesh(capGeo, capMat);
+  cap.position.y = radius * 0.18;
+  group.add(cap);
+
+  // ring halo
+  const ringGeo = new THREE.TorusGeometry(radius * 1.15, 0.06, 8, 48);
+  const ringMat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.45 });
+  const ring = new THREE.Mesh(ringGeo, ringMat);
+  ring.rotation.x = Math.PI / 2;
+  ring.position.y = -radius * 0.1;
+  group.add(ring);
+
+  group.userData = { cap, ring, base, floatSeed: Math.random() * Math.PI * 2 };
+  return group;
+}
+
+// build islands
+const islands = STOPS.map((s, i) => {
+  const isl = makeIsland(s.color, i === 0 ? 4.2 : 3.4);
+  isl.position.copy(ISLAND_POS[i]);
+  scene.add(isl);
+  return isl;
+});
+
+// ---------- Pipeline conduits between islands (signature element) ----------
+const conduitGroup = new THREE.Group();
+scene.add(conduitGroup);
+const flowDots = [];
+
+for (let i = 0; i < ISLAND_POS.length - 1; i++) {
+  const a = ISLAND_POS[i];
+  const b = ISLAND_POS[i+1];
+  const mid = a.clone().lerp(b, 0.5).add(new THREE.Vector3(0, 6, 0));
+  const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
+  const points = curve.getPoints(40);
+  const geo = new THREE.BufferGeometry().setFromPoints(points);
+  const colorHex = STOPS[i+1].color;
+  const mat = new THREE.LineBasicMaterial({ color: colorHex, transparent: true, opacity: 0.35 });
+  const line = new THREE.Line(geo, mat);
+  conduitGroup.add(line);
+
+  // animated flowing "data packet" dots along the curve
+  for (let d = 0; d < 3; d++) {
+    const dotGeo = new THREE.SphereGeometry(0.32, 8, 8);
+    const dotMat = new THREE.MeshBasicMaterial({ color: colorHex });
+    const dot = new THREE.Mesh(dotGeo, dotMat);
+    dot.userData = { curve, t: d / 3, speed: 0.00025 + Math.random() * 0.0001 };
+    conduitGroup.add(dot);
+    flowDots.push(dot);
+  }
+}
+
+// ---------- Resize ----------
+function onResize() {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+}
+window.addEventListener('resize', onResize);
+
+// ---------- Input: drag to orbit ----------
+let isDragging = false;
+let lastX = 0, lastY = 0;
+
+function pointerDown(x, y) { isDragging = true; lastX = x; lastY = y; canvas.style.cursor = 'grabbing'; hideHint(); }
+function pointerMove(x, y) {
+  if (!isDragging) return;
+  const dx = x - lastX;
+  const dy = y - lastY;
+  lastX = x; lastY = y;
+  targetYaw -= dx * 0.0028;
+  targetPitch -= dy * 0.0022;
+  targetPitch = Math.max(-0.5, Math.min(0.5, targetPitch));
+}
+function pointerUp() { isDragging = false; canvas.style.cursor = 'grab'; }
+
+canvas.addEventListener('mousedown', (e) => pointerDown(e.clientX, e.clientY));
+window.addEventListener('mousemove', (e) => pointerMove(e.clientX, e.clientY));
+window.addEventListener('mouseup', pointerUp);
+
+canvas.addEventListener('touchstart', (e) => {
+  if (e.touches.length === 1) pointerDown(e.touches[0].clientX, e.touches[0].clientY);
+}, { passive: true });
+canvas.addEventListener('touchmove', (e) => {
+  if (e.touches.length === 1) pointerMove(e.touches[0].clientX, e.touches[0].clientY);
+}, { passive: true });
+canvas.addEventListener('touchend', pointerUp);
+
+// ---------- Input: scroll to move along path ----------
+let scrollLock = false;
+window.addEventListener('wheel', (e) => {
+  hideHint();
+  targetProgress += e.deltaY * 0.0016;
+  targetProgress = Math.max(0, Math.min(STOPS.length - 1, targetProgress));
+}, { passive: true });
+
+// touch swipe (vertical) -> progress, for mobile
+let touchStartY = null;
+canvas.addEventListener('touchstart', (e) => {
+  if (e.touches.length === 1) touchStartY = e.touches[0].clientY;
+}, { passive: true });
+canvas.addEventListener('touchmove', (e) => {
+  if (e.touches.length === 1 && touchStartY !== null) {
+    const dy = touchStartY - e.touches[0].clientY;
+    targetProgress += dy * 0.006;
+    targetProgress = Math.max(0, Math.min(STOPS.length - 1, targetProgress));
+    touchStartY = e.touches[0].clientY;
+    hideHint();
+  }
+}, { passive: true });
+
+function hideHint() {
+  const hint = document.getElementById('drag-hint');
+  if (!hint.classList.contains('fade')) hint.classList.add('fade');
+}
+
+// ---------- UI: dots + rail ----------
+const dotsWrap = document.getElementById('stop-dots');
+const railWrap = document.getElementById('rail');
+STOPS.forEach((s, i) => {
+  const dot = document.createElement('button');
+  dot.className = 'stop-dot';
+  dot.style.setProperty('--dot-color', s.hex);
+  dot.title = s.label;
+  dot.addEventListener('click', () => { targetProgress = i; });
+  dotsWrap.appendChild(dot);
+
+  const railItem = document.createElement('button');
+  railItem.className = 'rail-item';
+  railItem.style.setProperty('--rail-color', s.hex);
+  railItem.innerHTML = `<span class="rail-line"></span><span>${s.label}</span>`;
+  railItem.addEventListener('click', () => { targetProgress = i; });
+  railWrap.appendChild(railItem);
+});
+
+function updateUIActive(idx) {
+  document.querySelectorAll('.stop-dot').forEach((d, i) => d.classList.toggle('active', i === idx));
+  document.querySelectorAll('.rail-item').forEach((d, i) => d.classList.toggle('active', i === idx));
+  document.getElementById('progress-fill').style.width = `${((idx + 1) / STOPS.length) * 100}%`;
+}
+
+// ---------- Content Panels ----------
+const panelLayer = document.getElementById('panel-layer');
+
+const panelsHTML = {
+  hero: `
+    <div class="panel" data-stop="hero" style="--panel-accent:#ffd93d">
+      <div class="eyebrow">AI Engineer · Karachi, Pakistan</div>
+      <h1>Fizzah<br>Abdullah</h1>
+      <p class="lede">I build LLM-powered agents, ML pipelines, and end-to-end AI systems — turning messy business requirements into production-grade AI that ships.</p>
+      <a class="cta-btn" href="#" onclick="event.preventDefault(); window.__goTo(1);">Explore the islands →</a>
+    </div>`,
+  about: `
+    <div class="panel" data-stop="about" style="--panel-accent:#ff6b6b">
+      <div class="eyebrow">About</div>
+      <h2>Final-year CS student, building real AI in production.</h2>
+      <p class="lede">Results-driven AI Engineer and final-year Computer Science student (Data Science specialization) at NED University, with hands-on experience building LLM-powered agents, ML pipelines, and end-to-end AI systems. Adept at translating complex business requirements into deployable AI solutions using Python, LangChain, and HuggingFace.</p>
+      <div class="tag-grid">
+        <span class="tag">LLM Agents</span>
+        <span class="tag">LangChain</span>
+        <span class="tag">ML Pipelines</span>
+        <span class="tag">Data Science</span>
+      </div>
+    </div>`,
+  experience: `
+    <div class="panel" data-stop="experience" style="--panel-accent:#4ecdc4">
+      <div class="eyebrow">Experience</div>
+      <h2>Where I've shipped AI.</h2>
+
+      <div class="exp-item">
+        <div class="exp-role">AI Engineer Intern — ComplyEncrypt (NIC)</div>
+        <div class="exp-meta"><span>AI &amp; Backend Engineering</span><span>Feb – May 2026</span></div>
+        <ul>
+          <li>Designed and integrated AI-driven automation modules following SDLC best practices and formal requirement analysis.</li>
+          <li>Maintained structured Git repositories with version-controlled workflows for AI feature branches.</li>
+          <li>Documented AI system configurations, agent workflows, and internal tooling setups.</li>
+          <li>Refactored backend components to improve modularity and performance by removing redundant pipeline stages.</li>
+        </ul>
+      </div>
+
+      <div class="exp-item">
+        <div class="exp-role">Data Scientist — 10Pearls, Karachi</div>
+        <div class="exp-meta"><span>AQI Prediction System</span><span>Sep – Nov 2025</span></div>
+        <ul>
+          <li>Architected and managed an end-to-end CI/CD pipeline for an AQI prediction system using Python and production ML models.</li>
+          <li>Automated model training, evaluation, and deployment for reproducible, version-controlled releases.</li>
+          <li>Translated business requirements into scalable data pipelines and AI architecture documentation.</li>
+        </ul>
+      </div>
+
+      <div class="exp-item">
+        <div class="exp-role">Salesforce &amp; CRM Trainee — NESPO</div>
+        <div class="exp-meta"><span>CRM Fundamentals</span><span>2024</span></div>
+        <ul>
+          <li>Completed Salesforce Trailhead certifications covering CRM fundamentals and object relationships.</li>
+          <li>Practiced enterprise CRM workflow configuration and documentation best practices.</li>
+        </ul>
+      </div>
+    </div>`,
+  projects: `
+    <div class="panel" data-stop="projects" style="--panel-accent:#a78bfa">
+      <div class="eyebrow">Key Projects</div>
+      <h2>Things I've built.</h2>
+
+      <div class="proj-item">
+        <h3>Resume Analyzer &amp; Financial Analyst AI Bot</h3>
+        <div class="proj-stack">Python · LangChain · LLMs · LSTM</div>
+        <ul>
+          <li>Built a multi-agent LLM system mapping resumes to job descriptions via structured extraction and semantic matching.</li>
+          <li>Developed a financial news analysis agent using LSTM with real-time stock data — 85% directional accuracy.</li>
+          <li>Implemented agent orchestration with LangChain tool-use patterns and prompt engineering for reliable output.</li>
+        </ul>
+      </div>
+
+      <div class="proj-item">
+        <h3>Power BI Financial Intelligence Dashboards</h3>
+        <div class="proj-stack">SQL · DAX · Power BI</div>
+        <ul>
+          <li>Designed interactive dashboards tracking financial KPIs and anomaly detection for stakeholder reporting.</li>
+          <li>Wrote optimized DAX formulas and SQL queries for real-time financial monitoring.</li>
+        </ul>
+      </div>
+    </div>`,
+  skills: `
+    <div class="panel" data-stop="skills" style="--panel-accent:#ff6b6b">
+      <div class="eyebrow">Skills</div>
+      <h2>The toolkit.</h2>
+
+      <div class="skill-block">
+        <div class="skill-label">Languages</div>
+        <div class="tag-grid">
+          <span class="tag">Python</span><span class="tag">C++</span><span class="tag">C#</span>
+          <span class="tag">JavaScript</span><span class="tag">SQL</span><span class="tag">HTML/CSS</span>
+        </div>
+      </div>
+      <div class="skill-block">
+        <div class="skill-label">AI &amp; ML</div>
+        <div class="tag-grid">
+          <span class="tag">LangChain</span><span class="tag">GPT / Claude / Gemini</span>
+          <span class="tag">HuggingFace Agents</span><span class="tag">LSTM</span><span class="tag">ML Pipelines</span>
+        </div>
+      </div>
+      <div class="skill-block">
+        <div class="skill-label">Tools &amp; Platforms</div>
+        <div class="tag-grid">
+          <span class="tag">Git</span><span class="tag">Docker</span><span class="tag">Power BI</span>
+          <span class="tag">Salesforce</span><span class="tag">Excel</span><span class="tag">Google Analytics</span>
+        </div>
+      </div>
+      <div class="skill-block">
+        <div class="skill-label">Concepts</div>
+        <div class="tag-grid">
+          <span class="tag">OOP</span><span class="tag">Data Modeling</span><span class="tag">SDLC</span>
+          <span class="tag">CI/CD</span><span class="tag">REST APIs</span><span class="tag">Tech Docs</span>
+        </div>
+      </div>
+    </div>`,
+  education: `
+    <div class="panel" data-stop="education" style="--panel-accent:#ffd93d">
+      <div class="eyebrow">Education &amp; Certifications</div>
+      <h2>Foundations.</h2>
+      <div class="edu-row">
+        <strong>NED University of Engineering &amp; Technology</strong>
+      </div>
+      <p class="lede" style="margin-bottom:6px;">BS Computer Science &amp; IT — Data Science Specialization, 2021 – Present</p>
+      <div class="cgpa-badge"><span class="num">3.63</span><span class="label">/ 4.0 CGPA</span></div>
+
+      <ul class="cert-list">
+        <li>Google AI Essentials</li>
+        <li>IBM Exploratory Data Analysis for Machine Learning</li>
+        <li>Meta Databases and SQL</li>
+        <li>HuggingFace AI Agents</li>
+      </ul>
+      <p style="font-size:13px; color:var(--ink-dim); margin-top:16px;">Graphic Design Member, Data Insight Club (NED University) · Aspire Leadership Program Alumna 2025</p>
+    </div>`,
+  contact: `
+    <div class="panel" data-stop="contact" style="--panel-accent:#4ecdc4">
+      <div class="eyebrow">Get in touch</div>
+      <h2>Let's build something.</h2>
+      <p class="lede">Open to AI engineering roles and collaborations — production LLM systems, agent pipelines, or anything that needs a careful translation from business problem to deployed model.</p>
+      <div class="contact-row">
+        <a href="mailto:fizzah.abdullah2020@gmail.com">fizzah.abdullah2020@gmail.com</a>
+        <a href="tel:+923178549951">+92 317 8549951</a>
+      </div>
+      <div class="contact-row">
+        <a href="#" onclick="event.preventDefault();">LinkedIn</a>
+        <a href="#" onclick="event.preventDefault();">GitHub</a>
+        <a href="#" onclick="event.preventDefault();">Portfolio</a>
+      </div>
+      <a class="cta-btn" href="mailto:fizzah.abdullah2020@gmail.com">Say hello →</a>
+    </div>`
+};
+
+Object.values(panelsHTML).forEach(html => { panelLayer.insertAdjacentHTML('beforeend', html); });
+const panelEls = {};
+STOPS.forEach(s => { panelEls[s.key] = document.querySelector(`.panel[data-stop="${s.key}"]`); });
+
+function showPanel(idx) {
+  STOPS.forEach((s, i) => {
+    panelEls[s.key].classList.toggle('visible', i === idx);
+  });
+}
+
+// expose a jump helper for the inline CTA
+window.__goTo = (idx) => { targetProgress = idx; };
+
+// ---------- Animation loop ----------
+const clock = new THREE.Clock();
+
+function animate() {
+  requestAnimationFrame(animate);
+  const t = clock.getElapsedTime();
+
+  // smooth progress + orbit interpolation
+  scrollProgress += (targetProgress - scrollProgress) * 0.06;
+  orbitYaw += (targetYaw - orbitYaw) * 0.08;
+  orbitPitch += (targetPitch - orbitPitch) * 0.08;
+
+  // camera follows path between islands
+  const idxFloor = Math.floor(scrollProgress);
+  const idxCeil = Math.min(idxFloor + 1, ISLAND_POS.length - 1);
+  const frac = scrollProgress - idxFloor;
+  const camTarget = ISLAND_POS[idxFloor].clone().lerp(ISLAND_POS[idxCeil], frac);
+
+  // camera sits slightly above/behind, offset by drag orbit
+  const baseOffset = new THREE.Vector3(0, 3.4, 12);
+  const radius = baseOffset.length();
+  const yaw = orbitYaw;
+  const pitch = orbitPitch + 0.05;
+  const offset = new THREE.Vector3(
+    Math.sin(yaw) * radius * Math.cos(pitch),
+    Math.sin(pitch) * radius + 3.4,
+    Math.cos(yaw) * radius * Math.cos(pitch)
+  );
+  camera.position.copy(camTarget).add(offset);
+  camera.lookAt(camTarget.x, camTarget.y + 1.5, camTarget.z - 6);
+
+  // island idle float + spin
+  islands.forEach((isl, i) => {
+    const seed = isl.userData.floatSeed;
+    isl.position.y = ISLAND_POS[i].y + Math.sin(t * 0.6 + seed) * 0.5;
+    isl.rotation.y = t * 0.15 + seed;
+    isl.userData.cap.rotation.y = -t * 0.4;
+    isl.userData.ring.rotation.z = t * 0.2;
+  });
+
+  // dust drift
+  const dustArr = dustGeo.attributes.position.array;
+  for (let i = 0; i < DUST_N; i++) {
+    dustArr[i*3+1] += Math.sin(t * 0.5 + dustSeed[i]) * 0.003;
+  }
+  dustGeo.attributes.position.needsUpdate = true;
+
+  // flowing data-packet dots along conduits
+  flowDots.forEach(dot => {
+    dot.userData.t += dot.userData.speed * 16.6;
+    if (dot.userData.t > 1) dot.userData.t = 0;
+    const p = dot.userData.curve.getPoint(dot.userData.t);
+    dot.position.copy(p);
+    const s = 0.85 + Math.sin(t * 4 + dot.userData.t * 10) * 0.25;
+    dot.scale.setScalar(s);
+  });
+
+  // update active stop / UI / panels
+  const nearest = Math.round(scrollProgress);
+  if (nearest !== currentStop) {
+    currentStop = nearest;
+    updateUIActive(currentStop);
+    showPanel(currentStop);
+  }
+
+  renderer.render(scene, camera);
+}
+
+// ---------- Kickoff ----------
+updateUIActive(0);
+showPanel(0);
+animate();
+
+window.addEventListener('load', () => {
+  setTimeout(() => {
+    document.getElementById('loader').classList.add('hidden');
+  }, 500);
+});
+// fallback in case 'load' already fired
+setTimeout(() => document.getElementById('loader').classList.add('hidden'), 1200);
+</script>
 </body>
 </html>
